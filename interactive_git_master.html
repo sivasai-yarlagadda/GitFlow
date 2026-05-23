@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Git Interactive Master Guide</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        :root {
+            --bg-main: #fdfcfb;
+            --card-bg: #ffffff;
+            --accent-soft: #6366f1;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --border-color: #e2e8f0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border-color);
+        }
+
+        .command-block {
+            font-family: 'Courier New', Courier, monospace;
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 0.5rem 1rem;
+            border-radius: 0.375rem;
+            display: inline-block;
+        }
+
+        .state-arrow {
+            position: relative;
+            height: 2px;
+            background: var(--text-secondary);
+            flex-grow: 1;
+        }
+
+        .state-arrow::after {
+            content: '';
+            position: absolute;
+            right: -2px;
+            top: -4px;
+            border-width: 5px 0 5px 8px;
+            border-style: solid;
+            border-color: transparent transparent transparent var(--text-secondary);
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+
+        .tab-active {
+            border-bottom: 2px solid var(--accent-soft);
+            color: var(--accent-soft);
+            font-weight: 600;
+        }
+
+        .step-node {
+            transition: all 0.3s ease;
+        }
+
+        .step-node:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+
+        .git-state-box {
+            min-height: 120px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 2px dashed #cbd5e1;
+            border-radius: 12px;
+            padding: 1rem;
+        }
+
+        .git-state-box.active {
+            border-color: var(--accent-soft);
+            background: rgba(99, 102, 241, 0.05);
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- Chosen Palette: Warm Neutral Indigo (Minimalist calm harmony) -->
+    <!-- Application Structure Plan: The SPA is designed as a "Command Center" dashboard. 
+         It avoids long vertical scrolling by using a tabbed functional interface.
+         1. 'Mental Model': Interactive visualization of file states.
+         2. 'Command Explorer': Searchable directory grouped by user goals.
+         3. 'Undo Physician': A logic-based tool to diagnose and fix mistakes.
+         4. 'Deep Dive': Advanced concepts like rebasing and line-diff logic.
+         This structure ensures high usability for both beginners looking for a flow and pros looking for a quick fix. -->
+    <!-- Visualization & Content Choices: 
+         - File States -> CSS-based interactive nodes -> Conceptual Understanding.
+         - Command Popularity -> Chart.js Pie -> Quick focus for beginners.
+         - Git Workflow -> Canvas-based flow -> Process change visualization.
+         - Undo Logic -> Conditional JS display -> Troubleshooting efficiency.
+         - NO SVG/Mermaid: Used CSS boxes/arrows and Canvas for all visuals. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <nav class="sticky top-0 z-50 glass-panel border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center space-x-2">
+                    <div class="w-8 h-8 bg-indigo-600 rounded flex items-center justify-center text-white font-bold">G</div>
+                    <span class="text-xl font-bold tracking-tight text-slate-800">GitMaster<span class="text-indigo-600">.io</span></span>
+                </div>
+                <div class="hidden md:flex space-x-8 text-sm uppercase tracking-wider font-medium">
+                    <button onclick="switchTab('model')" id="btn-model" class="nav-tab tab-active py-5 transition-colors">Mental Model</button>
+                    <button onclick="switchTab('commands')" id="btn-commands" class="nav-tab py-5 text-slate-500 hover:text-indigo-600 transition-colors">Command Lab</button>
+                    <button onclick="switchTab('undo')" id="btn-undo" class="nav-tab py-5 text-slate-500 hover:text-indigo-600 transition-colors">Undo Physician</button>
+                    <button onclick="switchTab('advanced')" id="btn-advanced" class="nav-tab py-5 text-slate-500 hover:text-indigo-600 transition-colors">Deep Dive</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- SECTION: MENTAL MODEL -->
+        <section id="sec-model" class="content-section">
+            <div class="mb-10 text-center">
+                <h1 class="text-4xl font-extrabold text-slate-900 mb-4">Master the Git Lifecycle</h1>
+                <p class="text-lg text-slate-600 max-w-2xl mx-auto">Git doesn't store files as changes, it stores them as <span class="font-semibold text-indigo-600">snapshots</span>. Understand the three states to master your code flow.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                    <h3 class="font-bold text-slate-800 mb-2">The Architecture</h3>
+                    <p class="text-sm text-slate-500 mb-4">Git categorizes every file in your project into one of three physical/logical areas.</p>
+                    <div class="chart-container">
+                        <canvas id="conceptChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                    <h3 class="font-bold text-slate-800 mb-6">Interactive Flow Simulator</h3>
+                    <div class="flex flex-col md:flex-row items-center justify-between space-y-4 md:space-y-0 md:space-x-4">
+                        <div id="state-working" class="git-state-box w-full active">
+                            <span class="text-xs font-bold text-indigo-600 uppercase mb-2">Working Directory</span>
+                            <div id="file-rep" class="w-10 h-12 bg-white border-2 border-slate-300 rounded flex items-center justify-center text-xs font-bold transition-all duration-500">FILE</div>
+                            <p class="text-[10px] text-slate-400 mt-2">Unstaged Changes</p>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <button onclick="moveFile('staging')" class="px-3 py-1 bg-indigo-600 text-white text-xs rounded hover:bg-indigo-700 transition">git add</button>
+                            <div class="state-arrow w-16 my-2"></div>
+                        </div>
+                        <div id="state-staging" class="git-state-box w-full">
+                            <span class="text-xs font-bold text-slate-400 uppercase mb-2">Staging Area</span>
+                            <p class="text-[10px] text-slate-400">Ready to Commit</p>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <button onclick="moveFile('repo')" class="px-3 py-1 bg-indigo-600 text-white text-xs rounded hover:bg-indigo-700 transition">git commit</button>
+                            <div class="state-arrow w-16 my-2"></div>
+                        </div>
+                        <div id="state-repo" class="git-state-box w-full">
+                            <span class="text-xs font-bold text-slate-400 uppercase mb-2">Local Repository</span>
+                            <p class="text-[10px] text-slate-400">Snapshot Stored</p>
+                        </div>
+                    </div>
+                    <div class="mt-8 p-4 bg-slate-50 rounded-lg text-sm text-slate-600 italic">
+                        <strong>Insight:</strong> The "Index" (Staging Area) is a middle ground. It allows you to pick exactly which parts of your messy work are ready for history.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: COMMAND EXPLORER -->
+        <section id="sec-commands" class="content-section hidden">
+            <div class="mb-8">
+                <h2 class="text-3xl font-bold text-slate-900">Command Laboratory</h2>
+                <p class="text-slate-600">Search for what you want to achieve, or browse categories.</p>
+            </div>
+
+            <div class="mb-8">
+                <input type="text" id="cmdSearch" onkeyup="filterCommands()" placeholder="Search commands (e.g. 'undo', 'branch', 'save')..." class="w-full p-4 rounded-xl border border-slate-200 shadow-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            </div>
+
+            <div id="commandGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Commands injected by JS -->
+            </div>
+        </section>
+
+        <!-- SECTION: UNDO PHYSICIAN -->
+        <section id="sec-undo" class="content-section hidden">
+            <div class="bg-indigo-900 rounded-3xl p-8 text-white mb-8 overflow-hidden relative">
+                <div class="relative z-10">
+                    <h2 class="text-3xl font-bold mb-4">The Undo Physician</h2>
+                    <p class="text-indigo-200 max-w-xl">Tell us where you are, and we'll tell you how to safely go back. Git is nearly impossible to permanently break.</p>
+                </div>
+                <div class="absolute -right-20 -bottom-20 w-64 h-64 bg-indigo-700 rounded-full opacity-50"></div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="space-y-4">
+                    <h3 class="font-bold text-slate-800 text-lg">I need to...</h3>
+                    <div class="space-y-3">
+                        <button onclick="diagnose('discard-unstage')" class="w-full text-left p-4 bg-white border border-slate-200 rounded-xl hover:border-indigo-500 transition-all flex justify-between items-center group">
+                            <span>Discard uncommitted changes in a file</span>
+                            <span class="text-indigo-600 opacity-0 group-hover:opacity-100">→</span>
+                        </button>
+                        <button onclick="diagnose('unstage')" class="w-full text-left p-4 bg-white border border-slate-200 rounded-xl hover:border-indigo-500 transition-all flex justify-between items-center group">
+                            <span>Unstage a file I added by accident</span>
+                            <span class="text-indigo-600 opacity-0 group-hover:opacity-100">→</span>
+                        </button>
+                        <button onclick="diagnose('bad-commit')" class="w-full text-left p-4 bg-white border border-slate-200 rounded-xl hover:border-indigo-500 transition-all flex justify-between items-center group">
+                            <span>Fix my last commit message or forgotten file</span>
+                            <span class="text-indigo-600 opacity-0 group-hover:opacity-100">→</span>
+                        </button>
+                        <button onclick="diagnose('revert-pushed')" class="w-full text-left p-4 bg-white border border-slate-200 rounded-xl hover:border-indigo-500 transition-all flex justify-between items-center group">
+                            <span>Undo a commit I already pushed</span>
+                            <span class="text-indigo-600 opacity-0 group-hover:opacity-100">→</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="diagnosis-result" class="bg-white rounded-2xl border-2 border-dashed border-slate-200 p-8 flex items-center justify-center text-center">
+                    <div>
+                        <div class="text-slate-300 mb-4">
+                            <div class="text-4xl">🏥</div>
+                        </div>
+                        <p class="text-slate-500">Select a problem on the left to see the surgical procedure.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: ADVANCED -->
+        <section id="sec-advanced" class="content-section hidden">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+                <div>
+                    <h2 class="text-3xl font-bold text-slate-900 mb-6">Deep Dive: Data Mechanics</h2>
+                    <div class="space-y-6">
+                        <div class="flex space-x-4">
+                            <div class="flex-shrink-0 w-10 h-10 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center font-bold">1</div>
+                            <div>
+                                <h4 class="font-bold text-slate-800">The Diff Logic</h4>
+                                <p class="text-slate-600 text-sm">When you modify code, Git doesn't "overwrite" the whole file internally. It tracks the line-by-line delta. This is why multi-developer pushes can be merged seamlessly unless the same line is touched.</p>
+                            </div>
+                        </div>
+                        <div class="flex space-x-4">
+                            <div class="flex-shrink-0 w-10 h-10 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center font-bold">2</div>
+                            <div>
+                                <h4 class="font-bold text-slate-800">Branch Isolation</h4>
+                                <p class="text-slate-600 text-sm">A branch is just a 40-character pointer to a specific commit. Switching branches simply swaps the files in your Working Directory with the snapshot at that pointer.</p>
+                            </div>
+                        </div>
+                        <div class="flex space-x-4">
+                            <div class="flex-shrink-0 w-10 h-10 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center font-bold">3</div>
+                            <div>
+                                <h4 class="font-bold text-slate-800">The Stash Buffer</h4>
+                                <p class="text-slate-600 text-sm">Think of the stash as a "clipboard" for your directory state. It's useful when your work is too messy to commit but you must switch contexts immediately.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-900 rounded-3xl p-8 shadow-2xl">
+                    <div class="flex items-center space-x-2 mb-4">
+                        <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                        <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
+                        <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                        <span class="text-slate-500 text-xs ml-2">git-internal-log.bash</span>
+                    </div>
+                    <code class="text-indigo-400 text-xs leading-relaxed block overflow-x-auto whitespace-pre">
+# How Git handles your 'One Folder' push:
+# 1. You edited folder/subfolder/file.js
+# 2. git add folder/subfolder/
+# 3. Git creates a 'Tree' object for subfolder
+# 4. Only modified bits are hashed.
+# 5. Result: Only the folder is affected.
+
+$ git log --patch -- folder/
+commit b8a21f...
+Author: Dev <you@domain.com>
+Date:   Today
+
+diff --git a/folder/file.js b/folder/file.js
+- old line
++ new updated line
+                    </code>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="mt-20 border-t border-slate-200 py-10 bg-white">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="text-slate-400 text-sm">© 2024 Interactive Git Learning Module. Designed for deep retention.</p>
+        </div>
+    </footer>
+
+    <script>
+        // Data Store
+        const commands = [
+            { id: 1, name: 'git init', category: 'setup', desc: 'Initialize a new local repository.', usage: 'git init' },
+            { id: 2, name: 'git clone', category: 'setup', desc: 'Copy an existing repository from a remote.', usage: 'git clone [url]' },
+            { id: 3, name: 'git add', category: 'workflow', desc: 'Stage specific changes to prepare for commit.', usage: 'git add [path]' },
+            { id: 4, name: 'git commit', category: 'workflow', desc: 'Permanently save the staged snapshot.', usage: 'git commit -m "message"' },
+            { id: 5, name: 'git status', category: 'info', desc: 'Show the current state of files.', usage: 'git status' },
+            { id: 6, name: 'git log', category: 'info', desc: 'List commit history chronologically.', usage: 'git log --oneline' },
+            { id: 7, name: 'git branch', category: 'branching', desc: 'Manage your parallel development timelines.', usage: 'git branch [name]' },
+            { id: 8, name: 'git checkout', category: 'branching', desc: 'Switch between branches or restore files.', usage: 'git checkout [branch]' },
+            { id: 9, name: 'git merge', category: 'branching', desc: 'Combine independent histories together.', usage: 'git merge [source]' },
+            { id: 10, name: 'git push', category: 'remote', desc: 'Upload local history to a remote server.', usage: 'git push origin [branch]' },
+            { id: 11, name: 'git pull', category: 'remote', desc: 'Fetch and merge remote changes instantly.', usage: 'git pull' },
+            { id: 12, name: 'git stash', category: 'advanced', desc: 'Temporarily hide unfinished work.', usage: 'git stash' },
+            { id: 13, name: 'git rebase', category: 'advanced', desc: 'Rewrite history by moving your base commit.', usage: 'git rebase [target]' },
+            { id: 14, name: 'git reset', category: 'undo', desc: 'Reset your head to a specific state.', usage: 'git reset --hard HEAD~1' },
+            { id: 15, name: 'git revert', category: 'undo', desc: 'Undo a commit by creating a new inverse commit.', usage: 'git revert [hash]' }
+        ];
+
+        const diagnosisData = {
+            'discard-unstage': {
+                title: "Discard Uncommitted Changes",
+                desc: "You modified a file but want to return it to the way it looked at the last commit.",
+                cmd: "git restore [filename]",
+                caution: "Warning: This permanently deletes your local changes."
+            },
+            'unstage': {
+                title: "Unstage accidental 'add'",
+                desc: "You ran git add but don't want that file in your next commit.",
+                cmd: "git restore --staged [filename]",
+                caution: "Your code changes remain safe, just the 'marking' is removed."
+            },
+            'bad-commit': {
+                title: "Fix last commit (Not Pushed)",
+                desc: "You made a typo in the message or forgot a file.",
+                cmd: "git add forgotten-file.txt\ngit commit --amend -m 'Correct message'",
+                caution: "Never amend commits that you have already shared with others."
+            },
+            'revert-pushed': {
+                title: "Undo a Pushed Commit",
+                desc: "You pushed code that broke production and need to undo it without rewriting history.",
+                cmd: "git revert [commit-hash]\ngit push origin main",
+                caution: "This creates a new commit that 'undoes' the bad one, which is safe for shared work."
+            }
+        };
+
+        // Navigation Logic
+        function switchTab(tabId) {
+            document.querySelectorAll('.content-section').forEach(s => s.classList.add('hidden'));
+            document.getElementById('sec-' + tabId).classList.remove('hidden');
+            
+            document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('tab-active', 'text-slate-900'));
+            document.querySelectorAll('.nav-tab').forEach(b => b.classList.add('text-slate-500'));
+            
+            const activeBtn = document.getElementById('btn-' + tabId);
+            activeBtn.classList.add('tab-active');
+            activeBtn.classList.remove('text-slate-500');
+            activeBtn.classList.add('text-slate-900');
+        }
+
+        // Search Logic
+        function filterCommands() {
+            const query = document.getElementById('cmdSearch').value.toLowerCase();
+            const filtered = commands.filter(c => 
+                c.name.toLowerCase().includes(query) || 
+                c.desc.toLowerCase().includes(query) ||
+                c.category.toLowerCase().includes(query)
+            );
+            renderCommands(filtered);
+        }
+
+        function renderCommands(data) {
+            const grid = document.getElementById('commandGrid');
+            grid.innerHTML = data.map(c => `
+                <div class="bg-white p-5 rounded-2xl border border-slate-100 hover:shadow-md transition-shadow">
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-indigo-500 px-2 py-1 bg-indigo-50 rounded">${c.category}</span>
+                    <h4 class="text-lg font-bold text-slate-800 mt-2">${c.name}</h4>
+                    <p class="text-sm text-slate-500 mt-1">${c.desc}</p>
+                    <div class="mt-4 bg-slate-50 p-2 rounded text-xs font-mono text-slate-700">
+                        ${c.usage}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Diagnosis Logic
+        function diagnose(key) {
+            const info = diagnosisData[key];
+            const panel = document.getElementById('diagnosis-result');
+            panel.innerHTML = `
+                <div class="text-left w-full">
+                    <h4 class="text-xl font-bold text-slate-800 mb-2">${info.title}</h4>
+                    <p class="text-slate-600 mb-6">${info.desc}</p>
+                    <div class="bg-slate-900 text-indigo-300 p-4 rounded-lg font-mono text-sm whitespace-pre mb-6">
+${info.cmd}
+                    </div>
+                    <div class="p-3 bg-amber-50 border-l-4 border-amber-400 text-amber-800 text-sm">
+                        ${info.caution}
+                    </div>
+                </div>
+            `;
+            panel.classList.add('border-indigo-200', 'bg-indigo-50/10');
+            panel.classList.remove('border-dashed');
+        }
+
+        // File Movement Logic
+        let currentState = 'working';
+        function moveFile(target) {
+            const file = document.getElementById('file-rep');
+            const targetBox = document.getElementById('state-' + target);
+            
+            // Visual transition
+            document.querySelectorAll('.git-state-box').forEach(b => b.classList.remove('active'));
+            targetBox.classList.add('active');
+            
+            // Append file to target
+            targetBox.appendChild(file);
+            
+            if(target === 'repo') {
+                file.innerText = 'FIXED';
+                file.classList.add('bg-green-500', 'text-white', 'border-green-600');
+            } else if (target === 'staging') {
+                file.innerText = 'STAGED';
+                file.classList.remove('bg-green-500', 'text-white', 'border-green-600');
+                file.classList.add('bg-indigo-500', 'text-white');
+            } else {
+                file.innerText = 'FILE';
+                file.classList.remove('bg-green-500', 'bg-indigo-500', 'text-white');
+            }
+        }
+
+        // Chart Initialization
+        function initCharts() {
+            const ctx = document.getElementById('conceptChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Working', 'Staging', 'History'],
+                    datasets: [{
+                        data: [40, 20, 40],
+                        backgroundColor: ['#e2e8f0', '#6366f1', '#1e293b'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+                    },
+                    cutout: '70%'
+                }
+            });
+        }
+
+        // Load content
+        window.onload = () => {
+            renderCommands(commands);
+            initCharts();
+        };
+    </script>
+</body>
+</html>
